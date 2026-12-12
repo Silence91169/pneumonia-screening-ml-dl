@@ -3,11 +3,13 @@
 [![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.15-EE4C2C?logo=pytorch&logoColor=white)](https://pytorch.org/)
 [![scikit-learn](https://img.shields.io/badge/scikit--learn-1.8-F7931E?logo=scikitlearn&logoColor=white)](https://scikit-learn.org/)
-[![Streamlit](https://img.shields.io/badge/Streamlit-Deployed-FF4B4B?logo=streamlit&logoColor=white)](https://pneumonia-detector-ml-dl.streamlit.app/)
+[![Streamlit](https://img.shields.io/badge/Streamlit-Authentication%20required-F2A900?logo=streamlit&logoColor=white)](https://pneumonia-detector-ml-dl.streamlit.app/)
 [![CI](https://github.com/Silence91169/pneumonia-screening-ml-dl/actions/workflows/ci.yml/badge.svg)](https://github.com/Silence91169/pneumonia-screening-ml-dl/actions/workflows/ci.yml)
 [![Tests](https://img.shields.io/badge/tests-68%20passed-2EA44F)](#verification)
 
-## [Launch the Live Demo](https://pneumonia-detector-ml-dl.streamlit.app/)
+## [Open the deployment](https://pneumonia-detector-ml-dl.streamlit.app/)
+
+> **Deployment status (checked 12 December 2026):** the endpoint is online but redirects unauthenticated visitors to Streamlit sign-in. It is not currently a public recruiter demo.
 
 An end-to-end educational research project comparing handcrafted radiographic features with transfer learning for binary pneumonia screening. The repository contains three trained, validation-calibrated SVM pipelines; a trained ImageNet-pretrained ResNet18; reported held-out evaluation artifacts with explicit provenance limits; Grad-CAM explainability; automated tests; and a deployed Streamlit application.
 
@@ -15,7 +17,7 @@ An end-to-end educational research project comparing handcrafted radiographic fe
 
 ## Live application
 
-The deployed dashboard supports a bundled demonstration image or bounded user upload, all four trained inference paths, an adjustable decision threshold, HOG/LBP feature exploration, reported test metrics with an artifact-provenance warning, and ResNet18 Grad-CAM. Displayed probabilities are model outputs—not clinical certainty.
+The dashboard supports a bundled demonstration image or bounded user upload, all four trained inference paths, an adjustable decision threshold, HOG/LBP feature exploration, reported test metrics with an artifact-provenance warning, and ResNet18 Grad-CAM. Displayed probabilities are model outputs—not clinical certainty.
 
 | Screening | Feature Lab |
 |---|---|
