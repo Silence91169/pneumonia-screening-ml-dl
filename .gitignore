@@ -60,12 +60,14 @@ data/processed/**
 results/models/**
 !results/models/.gitkeep
 !results/models/*.joblib
+!results/models/CHECKSUMS.sha256
 
 # Generated figures and transient experiment output
 results/figures/**
 !results/figures/.gitkeep
 results/**/runs/
 results/**/logs/
+results/temp_uploads/
 wandb/
 runs/
 

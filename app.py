@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 import sys
+import tempfile
 import time
 
 import cv2
@@ -31,6 +32,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.data.preprocess import standardize_image
+from src.data.uploads import UploadValidationError, persist_validated_upload
 from src.features.hog import extract_hog_features
 from src.features.lbp import extract_lbp_features
 from src.models.cnn_pipeline import grad_cam, image_transform
@@ -41,6 +43,11 @@ from src.models.inference_ui import (
     inference_identity,
     persist_result,
     valid_persisted_result,
+)
+from src.models.artifact_integrity import (
+    ArtifactIntegrityError,
+    sha256_file,
+    verify_artifact,
 )
 
 # ---------------------------------------------------------------------------
@@ -238,8 +245,21 @@ def load_test_benchmark():
                     cnn_payload = json.load(stream)
                 if cnn_payload.get("evidence_type") == "real held-out test images":
                     models["resnet18"] = cnn_payload.get("metrics", {})
-            return models
-    return None
+            integrity_issues = []
+            for model_name, model_metrics in payload.get("models", {}).items():
+                artifact = PROJECT_ROOT / model_metrics.get("model_artifact", "")
+                expected = model_metrics.get("model_sha256")
+                if not artifact.is_file() or not expected:
+                    integrity_issues.append(f"{model_name}: evaluation artifact unavailable")
+                elif sha256_file(artifact) != expected:
+                    integrity_issues.append(
+                        f"{model_name}: deployed model differs from the evaluated artifact"
+                    )
+            integrity_issues.append(
+                "resnet18: the metrics file does not record a checkpoint SHA-256"
+            )
+            return models, integrity_issues
+    return None, ["No held-out result artifact is available."]
 
 @st.cache_resource
 def load_classical_models():
@@ -249,6 +269,7 @@ def load_classical_models():
     for name in ["hog_linear_svm", "hog_rbf_svm", "hog_lbp_rbf_svm"]:
         p = models_dir / f"{name}.joblib"
         if p.is_file():
+            verify_artifact(p)
             candidate = joblib.load(p)
             # Official UI probabilities require the validation-calibrated
             # artifacts created by scripts/train_classical.py.
@@ -258,8 +279,10 @@ def load_classical_models():
     hog_sc = models_dir / "hog_scaler.joblib"
     lbp_sc = models_dir / "lbp_scaler.joblib"
     if hog_sc.is_file():
+        verify_artifact(hog_sc)
         scalers["hog"] = joblib.load(hog_sc)
     if lbp_sc.is_file():
+        verify_artifact(lbp_sc)
         scalers["lbp"] = joblib.load(lbp_sc)
     return loaded, scalers
 
@@ -272,6 +295,7 @@ def load_resnet18_model():
     checkpoint_path = PROJECT_ROOT / "results" / "models" / "resnet18_best.pt"
     if not checkpoint_path.is_file():
         return None, None
+    verify_artifact(checkpoint_path)
     payload = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
     model = ChestXrayClassifier(
         payload.get("backbone", "resnet18"), pretrained=False, freeze_backbone=False
@@ -439,7 +463,7 @@ st.markdown(
     """
     <div class="hero-container">
         <div class="hero-title">Chest X-ray Analysis</div>
-        <div class="hero-sub">Compare handcrafted image features with a pretrained ResNet18 in a verified educational research workflow.</div>
+        <div class="hero-sub">Compare handcrafted image features with a pretrained ResNet18 in an educational research workflow with explicit evidence limits.</div>
         <span class="status-pill">Research dashboard · Model files checked at runtime</span>
     </div>
     <div class="disclaimer-box">
@@ -461,12 +485,17 @@ with st.sidebar:
 
     st.markdown("---")
     st.markdown("### Model status")
-    models, scalers = load_classical_models()
-    resnet_model, resnet_metadata = load_resnet18_model()
+    try:
+        models, scalers = load_classical_models()
+        resnet_model, resnet_metadata = load_resnet18_model()
+    except ArtifactIntegrityError as exc:
+        models, scalers = {}, {}
+        resnet_model, resnet_metadata = None, None
+        st.error(f"A model integrity check failed. Inference is disabled. {exc}")
     if models:
         st.success(f"{len(models)} SVM models ready")
     else:
-        st.warning("No verified validation-calibrated model artifacts are available")
+        st.warning("No integrity-checked validation-calibrated model artifacts are available")
 
     if scalers:
         st.success("Feature scalers ready")
@@ -474,7 +503,7 @@ with st.sidebar:
     if resnet_model is not None:
         st.success(f"ResNet18 ready · epoch {resnet_metadata['epoch']}")
     else:
-        st.warning("Verified ResNet18 checkpoint is unavailable")
+        st.warning("Integrity-checked ResNet18 checkpoint is unavailable")
 
     st.caption("Inference runs on CPU in the deployed app. Timing appears only after a model completes.")
 
@@ -508,14 +537,18 @@ with tab1:
         if meta:
             ground_truth = meta.get("label", "Unknown")
     else:
-        up_file = st.file_uploader("Upload a chest X-ray", type=["png", "jpg", "jpeg"], help="Accepted formats: PNG, JPG, and JPEG.")
+        up_file = st.file_uploader(
+            "Upload a chest X-ray",
+            type=["png", "jpg", "jpeg"],
+            help="Accepted formats: PNG/JPEG, up to 10 MiB and 16 million pixels.",
+        )
         if up_file:
-            temp_dir = PROJECT_ROOT / "results" / "temp_uploads"
-            temp_dir.mkdir(parents=True, exist_ok=True)
-            image_path = temp_dir / up_file.name
-            with open(image_path, "wb") as f:
-                f.write(up_file.getbuffer())
-            ground_truth = "Custom User Input"
+            try:
+                upload_dir = Path(tempfile.gettempdir()) / "pneumonia-screening-uploads"
+                image_path = persist_validated_upload(up_file.getvalue(), upload_dir)
+                ground_truth = "Custom User Input"
+            except UploadValidationError as exc:
+                st.error(str(exc))
 
     st.markdown("---")
 
@@ -717,13 +750,18 @@ with tab2:
 # TAB 3: Model Performance & Clinical Thresholds
 # ===========================================================================
 with tab3:
-    st.markdown("## Verified model performance")
-    st.markdown('<p class="section-copy">Results below come from the held-out 624-image test set. PNEUMONIA is the positive class.</p>', unsafe_allow_html=True)
+    st.markdown("## Reported held-out model performance")
+    st.markdown('<p class="section-copy">Values below are preserved from the tracked 624-image result artifacts. PNEUMONIA is the positive class; current binary provenance is shown separately.</p>', unsafe_allow_html=True)
 
-    bench = load_test_benchmark()
+    bench, benchmark_issues = load_test_benchmark()
     train_meta = load_classical_training_metrics()
 
     if bench:
+        if benchmark_issues:
+            st.warning(
+                "Artifact provenance is incomplete: " + "; ".join(benchmark_issues)
+                + ". Treat these as reported historical results, not independently reproduced metrics for the currently deployed binaries."
+            )
         rows = []
         for m_name, d in bench.items():
             rows.append({

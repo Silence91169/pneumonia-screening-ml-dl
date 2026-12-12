@@ -4,17 +4,18 @@
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.15-EE4C2C?logo=pytorch&logoColor=white)](https://pytorch.org/)
 [![scikit-learn](https://img.shields.io/badge/scikit--learn-1.8-F7931E?logo=scikitlearn&logoColor=white)](https://scikit-learn.org/)
 [![Streamlit](https://img.shields.io/badge/Streamlit-Deployed-FF4B4B?logo=streamlit&logoColor=white)](https://pneumonia-detector-ml-dl.streamlit.app/)
-[![Tests](https://img.shields.io/badge/tests-59%20passed-2EA44F)](#verification)
+[![CI](https://github.com/Silence91169/pneumonia-screening-ml-dl/actions/workflows/ci.yml/badge.svg)](https://github.com/Silence91169/pneumonia-screening-ml-dl/actions/workflows/ci.yml)
+[![Tests](https://img.shields.io/badge/tests-68%20passed-2EA44F)](#verification)
 
 ## [Launch the Live Demo](https://pneumonia-detector-ml-dl.streamlit.app/)
 
-An end-to-end educational research project comparing handcrafted radiographic features with transfer learning for binary pneumonia screening. The repository contains three trained, validation-calibrated SVM pipelines; a trained ImageNet-pretrained ResNet18; real held-out evaluation artifacts; Grad-CAM explainability; automated tests; and a deployed Streamlit application.
+An end-to-end educational research project comparing handcrafted radiographic features with transfer learning for binary pneumonia screening. The repository contains three trained, validation-calibrated SVM pipelines; a trained ImageNet-pretrained ResNet18; reported held-out evaluation artifacts with explicit provenance limits; Grad-CAM explainability; automated tests; and a deployed Streamlit application.
 
 > **Medical disclaimer:** This is an educational research prototype, not a medical device. It must not be used for diagnosis, triage, treatment, patient management, or any other clinical decision.
 
 ## Live application
 
-The deployed dashboard supports a bundled demonstration image or user upload, all four trained inference paths, an adjustable decision threshold, HOG/LBP feature exploration, verified test metrics, and ResNet18 Grad-CAM. Displayed probabilities are model outputs—not clinical certainty.
+The deployed dashboard supports a bundled demonstration image or bounded user upload, all four trained inference paths, an adjustable decision threshold, HOG/LBP feature exploration, reported test metrics with an artifact-provenance warning, and ResNet18 Grad-CAM. Displayed probabilities are model outputs—not clinical certainty.
 
 | Screening | Feature Lab |
 |---|---|
@@ -49,9 +50,11 @@ flowchart LR
     O --> P
 ```
 
-## Verified held-out results
+## Reported held-out results and verification status
 
-Every value in this table is read from the tracked real-evaluation JSON artifacts. All four models were evaluated on 624 held-out test images: 234 `NORMAL` and 390 `PNEUMONIA`. Pneumonia is the positive class.
+Every value in this table is read from the tracked evaluation JSON artifacts. Their confusion counts and derived metrics are internally consistent with a 624-image test manifest containing 234 `NORMAL` and 390 `PNEUMONIA` rows. Pneumonia is the positive class.
+
+An integrity review on 12 December 2026 found that the three committed SVM binaries do **not** match the model SHA-256 values stored by the evaluation run, and the held-out feature caches are not tracked. The ResNet18 result lists all 624 test paths in exact manifest order, but it does not record the evaluated checkpoint hash. Therefore, these are preserved historical results—not independently reproduced metrics for the currently deployed binaries. See [metric provenance](results/metrics/PROVENANCE.md) for the exact scope and hashes.
 
 | Model | Accuracy | Precision | Sensitivity | Specificity | F1 | ROC-AUC | TN / FP / FN / TP |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -132,7 +135,7 @@ cd pneumonia-screening-ml-dl
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
+python -m pip install -r requirements-dev.txt
 ```
 
 ### 2. Place and audit the dataset
@@ -196,16 +199,18 @@ streamlit run app.py
 ├── scripts/                       # Audit, preparation, training, and evaluation CLIs
 ├── src/                           # Reusable data, feature, model, and metric code
 ├── tests/                         # Automated regression tests
-├── requirements.txt               # Pinned Python dependencies
+├── requirements.txt               # Pinned runtime dependencies
+├── requirements-dev.txt           # Runtime + pinned test/audit tools
 └── packages.txt                   # Streamlit Cloud system dependencies
 ```
 
 ## Verification
 
-- Real AML evidence marker: `real held-out test features; synthetic fallback prohibited`.
-- Real DL evidence marker: `real held-out test images`.
-- Three calibrated SVM artifacts, two train-fitted scalers, and the epoch-9 ResNet18 checkpoint load in the deployed app.
-- Automated suite: **59 tests passed**.
+- Result artifacts contain real-evaluation markers and internally consistent 624-sample counts; current binary-to-metric provenance is incomplete as documented above.
+- Three calibrated SVM artifacts, two train-fitted scalers, and the epoch-9 ResNet18 checkpoint are protected by a reviewed SHA-256 allow-list before deserialization.
+- User uploads are constrained to validated PNG/JPEG content, 10 MiB, and 16 million pixels, and are stored under content-derived names outside the repository.
+- Automated suite: **68 tests passed**, including a Streamlit render smoke test.
+- `pip-audit -r requirements.txt`: no known vulnerabilities after updating Pillow and Streamlit.
 - Fresh screenshots above were captured from the public Streamlit deployment on 16 November 2026 and reviewed for sensitive content.
 
 ## Limitations and responsible use
@@ -218,4 +223,4 @@ streamlit run app.py
 - The binary label does not identify pneumonia cause, severity, comorbidities, or alternative pathology.
 - External, prospective, multi-site validation and clinical governance would be mandatory before any real-world use.
 
-This repository demonstrates a reproducible ML engineering and research workflow; it does not establish clinical validity.
+This repository demonstrates a reviewable ML engineering and research workflow. Full independent metric reproduction still requires the source dataset and held-out feature caches, and the project does not establish clinical validity.

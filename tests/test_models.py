@@ -106,7 +106,7 @@ class TestClassicalModels:
         X_train = np.random.randn(40, 10).astype(np.float32)
         y_train = np.array([0] * 10 + [1] * 30)
         X_val = np.random.randn(10, 10).astype(np.float32)
-        y_val = np.array([0] * 3 + [1] * 7)
+        y_val = np.array([0] * 5 + [1] * 5)
 
         result = fit_and_select(
             "hog_rbf_svm",
