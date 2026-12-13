@@ -17,3 +17,12 @@ def test_app_does_not_synthesize_benchmark_results() -> None:
     assert "Dynamic Threshold Simulation" not in source
     assert "tp_b" not in source
     assert "No prediction was generated" in source
+
+
+def test_documentation_discloses_incomplete_metric_provenance() -> None:
+    readme = (PROJECT_ROOT / "README.md").read_text(encoding="utf-8")
+    provenance = (
+        PROJECT_ROOT / "results" / "metrics" / "PROVENANCE.md"
+    ).read_text(encoding="utf-8")
+    assert "not independently reproduced metrics" in readme
+    assert "do not match any committed version" in provenance
